@@ -1,4 +1,4 @@
-using Microsoft.Extensions.Configuration;
+﻿using Microsoft.Extensions.Configuration;
 using Npgsql;
 
 namespace NEXT.Infrastructure.Stores;
@@ -6,7 +6,7 @@ namespace NEXT.Infrastructure.Stores;
 public sealed class StoreServerSettings(IConfiguration configuration)
 {
     public bool Enabled => configuration.GetValue("Stores:Enabled", true);
-    internal string OwnerRole => configuration.GetSection("Security:AdministratorRoles").Get<string[]>()?.FirstOrDefault() ?? "Admin";
+    internal string OwnerRole => NEXT.Application.Security.SystemRoles.StoreAdmin;
     internal string RootConnection => configuration.GetConnectionString("NEXTDatabase")
         ?? throw new InvalidOperationException("Root database configuration is missing.");
     internal string ManagementConnection => configuration.GetConnectionString("StoreProvisioning") ?? RootConnection;

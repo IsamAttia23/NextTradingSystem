@@ -1,7 +1,10 @@
 @model LoginDto
 @inject NEXT.Application.Abstractions.Context.ICurrentStore CurrentStore
+@inject NEXT.Application.Abstractions.Identity.IUnifiedLoginDirectory UnifiedLogin
 @{
     ViewData["Title"] = L["Login"];
+    var loginRoot = Context.Request.PathBase.Value ?? "";
+    if (!CurrentStore.IsDefault) loginRoot = loginRoot[..^("/s/" + CurrentStore.Slug).Length];
 }
 <section class="login-grid auth-grid">
     <partial name="_LoginIntro" />
@@ -10,7 +13,12 @@
         <h2>@L["Login"]</h2>
         @if(!CurrentStore.IsDefault){<p class="store-login-name">@CurrentStore.Name</p>}
         <p>@L["LoginDescription"]</p>
-        <form asp-action="Login" method="post" class="auth-form">
+        @if(CurrentStore.IsDefault){<p class="auth-note">@L["StoreOwnerRootLoginHint"]</p>}
+        <form asp-action="Login" method="post" class="auth-form" data-native-navigation="true"
+              data-unified-login-url="@(UnifiedLogin.IsEnabled ? loginRoot + "/Account/ResolveLogin" : null)"
+              data-unified-token-url="@(UnifiedLogin.IsEnabled && !CurrentStore.IsDefault ? loginRoot + "/Account/LoginToken" : null)"
+              data-unified-error="@L["UnifiedLoginUnavailable"]">
+            <p class="text-danger" role="alert" data-unified-login-error hidden></p>
             <input asp-for="ReturnUrl" type="hidden" />
             <div class="mb-3">
                 <label asp-for="UserName" class="form-label">@L["UserName"]</label>

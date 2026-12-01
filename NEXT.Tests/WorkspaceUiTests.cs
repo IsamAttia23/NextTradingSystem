@@ -1,4 +1,4 @@
-using NEXT.Infrastructure.Identity.Entities;
+﻿using NEXT.Infrastructure.Identity.Entities;
 using NEXT.web.Models;
 using System.Net;
 using System.Text.RegularExpressions;
@@ -121,6 +121,11 @@ public sealed class WorkspaceUiTests
                     Assert.True((await users.AddToRoleAsync(user, "Admin")).Succeeded);
                 }
             }
+        }
+        if (builder.Configuration.GetValue<bool>("Stores:Enabled"))
+        {
+            await using var bootstrapScope = app.Services.CreateAsyncScope();
+            await bootstrapScope.ServiceProvider.GetRequiredService<NEXT.Infrastructure.Identity.SystemAdministratorInitializer>().InitializeAsync();
         }
         await app.StartAsync();
         return app;

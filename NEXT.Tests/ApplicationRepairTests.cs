@@ -1,4 +1,4 @@
-using NEXT.Infrastructure.Identity.Entities;
+﻿using NEXT.Infrastructure.Identity.Entities;
 using System.Data.Common;
 using System.Net;
 using System.Text.RegularExpressions;
@@ -191,7 +191,7 @@ public sealed class ApplicationRepairTests
             await using var app = await WorkspaceUiTests.StartAsync(postgresConnection: database.TestConnection,
                 configureServices: services => services.AddScoped<IUserCommandService>(provider =>
                     new FailingRoleService(new UserCommandService(provider.GetRequiredService<UserManager<ApplicationUser>>(),
-                        provider.GetRequiredService<IUserManagementService>()), scenario == "exception")));
+                        provider.GetRequiredService<IUserManagementService>(), provider.GetRequiredService<NEXT.Infrastructure.Identity.SystemAdministratorGuard>()), scenario == "exception")));
             await using var scope = app.Services.CreateAsyncScope();
             var services = scope.ServiceProvider;
             var db = services.GetRequiredService<NEXTDbContext>();

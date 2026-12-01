@@ -21,6 +21,7 @@ public sealed class AccountAccess(SignInManager<ApplicationUser> signIn, ILoginA
     private async Task<LoginOutcome> LoginCoreAsync(LoginDto input)
     {
         loginValidator.Validate(input);
+        input.UserName = input.UserName.Trim();
         var user = await signIn.UserManager.FindByNameAsync(input.UserName);
 
         if (user is null)

@@ -1,4 +1,4 @@
-using Microsoft.Extensions.DependencyInjection;
+﻿using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
 using NEXT.Infrastructure.Stores;
 using Npgsql;
@@ -65,8 +65,23 @@ public sealed class StoreManagementBrowserTests
             var result = await created.JsonAsync();
             var storeUrl = result!.Value.GetProperty("storeUrl").GetString()!;
             await page.Locator("#workspaceModal").WaitForAsync(new() { State = WaitForSelectorState.Hidden });
-            await page.Locator(".store-entry-link").WaitForAsync();
+            await page.Locator(".store-list-table tbody tr").WaitForAsync();
+            await page.Locator("[data-modal-template='queryFilters']").ClickAsync();
+            await modal.Locator("[name=SearchTerm]").FillAsync("trial-owner");
+            await modal.Locator("[name=State]").SelectOptionAsync("Active");
+            await modal.Locator("[name=SortBy]").SelectOptionAsync("OwnerUserName");
+            var filteredResponse = page.WaitForResponseAsync(r => r.Request.Method == "GET" && r.Url.Contains("/Stores?") && r.Url.Contains("SearchTerm=trial-owner"));
+            await modal.Locator("[type=submit]").ClickAsync();
+            Assert.True((await filteredResponse).Ok);
+            await page.Locator("#workspaceModal").WaitForAsync(new() { State = WaitForSelectorState.Hidden });
+            Assert.Equal(1, await page.Locator(".store-list-table tbody tr").CountAsync());
+            Assert.True(await page.EvaluateAsync<bool>("document.documentElement.scrollWidth<=innerWidth"));
             await Shot(page, $"stores-{culture}-{width}.png");
+            await page.Locator("[data-modal-url*='/Stores/Details/']").First.ClickAsync();
+            await modal.Locator(".store-entry-link").WaitForAsync();
+            Assert.Contains("trial-owner", await modal.Locator(".store-owner-name").InnerTextAsync());
+            Assert.True(await page.EvaluateAsync<bool>("document.documentElement.scrollWidth<=innerWidth"));
+            await Shot(page, $"store-owner-details-{culture}-{width}.png");
             // The browser still has the main administrator cookie, which must not sign into the new store.
             await page.GotoAsync(origin + storeUrl);
             Assert.Contains(storeUrl + "Account/Login", page.Url);

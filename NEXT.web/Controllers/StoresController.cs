@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using NEXT.Application.Abstractions.Context;
 using NEXT.Application.DTOs.Stores;
@@ -8,13 +8,14 @@ using NEXT.Application.Abstractions.Services;
 namespace NEXT.web.Controllers;
 
 [Authorize(Policy = "ManageStores")]
-public sealed class StoresController(IStoreManagement stores, ICurrentUserService user) : WorkspaceController
+public sealed class StoresController(IStoreManagement stores, ICurrentUserService user, NEXT.web.Services.StoresPresenter presenter) : WorkspaceController
 {
     [HttpGet]
-    public async Task<IActionResult> Index(CancellationToken ct)
+    public async Task<IActionResult> Index([FromQuery] NEXT.Application.QueryModels.StoreQuery query, CancellationToken ct)
     {
         if (!stores.IsAvailable) return NotFound();
-        return View(await stores.ListAsync(ct));
+        if (!ModelState.IsValid) return ValidationProblem(ModelState);
+        return Table(await presenter.IndexAsync(query, Route, ct));
     }
 
     [HttpGet]
@@ -40,6 +41,34 @@ public sealed class StoresController(IStoreManagement stores, ICurrentUserServic
     {
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
         await stores.SetActiveAsync(input, ct);
-        return RedirectToAction(nameof(Index));
+        return Ok(new { redirectUrl = Route(nameof(Index)) });
+    }
+    [HttpGet]
+    public async Task<IActionResult> Details(Guid id, CancellationToken ct)
+    {
+        var store = await stores.FindAsync(id, ct) ?? throw new NotFoundException("StoreUnavailable");
+        return PartialView("_Details", new NEXT.web.Models.StoreDetailsView(store, await stores.OwnerStatusAsync(id, ct)));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Activate(Guid id, CancellationToken ct)
+    {
+        var store = await stores.FindAsync(id, ct) ?? throw new NotFoundException("StoreUnavailable");
+        return PartialView("_Activate", new StoreActivationInput { Id = id, Version = store.Version, Active = store.State == StoreState.Disabled });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> SetupOwner(Guid id, CancellationToken ct)
+    {
+        var store = await stores.FindAsync(id, ct) ?? throw new NotFoundException("StoreUnavailable");
+        return PartialView("_SetupOwner", new StoreOwnerSetupInput { Id = id, Version = store.Version });
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> SetupOwner(StoreOwnerSetupInput input, CancellationToken ct)
+    {
+        if (!ModelState.IsValid) return ValidationProblem(ModelState);
+        await stores.SetupOwnerAsync(input, ct);
+        return Ok(new { redirectUrl = Route(nameof(Index)) });
     }
 }

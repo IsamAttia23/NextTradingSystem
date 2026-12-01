@@ -1,4 +1,4 @@
-using NEXT.web.Models;
+﻿using NEXT.web.Models;
 using NEXT.Application.Common.QueryModels;
 using NEXT.Application.QueryModels;
 using NEXT.Application.DTOs.Presentation;
@@ -35,6 +35,7 @@ public sealed class QueryFilterPresenter(FormFieldPresenter fields)
 
             var label = (query, property.Name) switch
             {
+                (StoreQuery, "State") => "StoreState",
                 (CustomerQueryModel, "Type") => "CustomerTypeFilter",
                 (CustomerQueryModel, "Category") => "CustomerCategoryFilter",
                 (StockMovementQueryModel, "Type") => "MovementType",

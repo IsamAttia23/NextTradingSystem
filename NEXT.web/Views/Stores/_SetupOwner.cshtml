@@ -1,0 +1,9 @@
+@model NEXT.Application.DTOs.Stores.StoreOwnerSetupInput
+<form asp-action="SetupOwner" method="post" data-modal-form data-title="@L["StoreOwnerSetup"]">
+    <input type="hidden" name="Id" value="@Model.Id"/>
+    <input type="hidden" name="Version" value="@Model.Version"/>
+    <p>@L["StoreOwnerSetupHint"]</p>
+    <label class="form-label">@L["StoreOwnerPassword"]<input name="Password" type="password" class="form-control" required minlength="10" maxlength="128" autocomplete="new-password"/></label>
+    <p>@L["StorePasswordHint"]</p>
+    <div class="modal-form-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">@L["Cancel"]</button><button type="submit" class="btn btn-primary">@L["Save"]</button></div>
+</form>

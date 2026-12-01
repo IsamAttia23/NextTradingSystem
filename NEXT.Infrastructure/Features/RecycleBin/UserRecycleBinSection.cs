@@ -1,4 +1,4 @@
-using NEXT.Infrastructure.Identity.Entities;
+﻿using NEXT.Infrastructure.Identity.Entities;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using NEXT.Application.Abstractions.Context;
@@ -17,7 +17,7 @@ namespace NEXT.Infrastructure.Features.RecycleBin;
 
 public sealed class UserRecycleBinSection(NEXTDbContext db, UserManager<ApplicationUser> users,
     IUnitOfWork unitOfWork, IPaginationServices pagination, ICurrentUserService current,
-    IUserDeletionPolicy deletionPolicy, SecurityTransactions transactions) : IRecycleBinSection
+    IUserDeletionPolicy deletionPolicy, SecurityTransactions transactions, NEXT.Infrastructure.Identity.SystemAdministratorGuard systemGuard) : IRecycleBinSection
 {
     public string Name => RecycleBinSectionNames.UserAccounts;
 
@@ -57,6 +57,10 @@ public sealed class UserRecycleBinSection(NEXTDbContext db, UserManager<Applicat
     }, ct);
 
     private Task<ApplicationUser> RequireDeletedAsync(Guid id, CancellationToken ct) => StorageErrors.ExecuteAsync(async () =>
-        await db.Users.IgnoreQueryFilters().SingleOrDefaultAsync(user => user.Id == id && user.DeletedAt != null, ct)
-            ?? throw new NotFoundException("Deleted entity was not found."));
+    {
+        var user = await db.Users.IgnoreQueryFilters().SingleOrDefaultAsync(user => user.Id == id && user.DeletedAt != null, ct)
+            ?? throw new NotFoundException("Deleted entity was not found.");
+        await systemGuard.ProtectAsync(user, ct);
+        return user;
+    });
 }

@@ -1,4 +1,4 @@
-@model TableModel
+﻿@model TableModel
 @{
     if (!Model.Embedded) ViewData["Title"] = L[Model.Title];
     var rowNumber = ((long)Math.Max(1, Model.Page) - 1) * Math.Max(1, Model.PageSize);
@@ -38,7 +38,7 @@
 {
     <partial name="_QueryFilters" model="Model" />
 }
-<section class="content-card @(Model.SectionLabel == "FinanceGroup" ? "finance-compact-card" : null)">
+<section class="content-card @(Model.SectionLabel == "FinanceGroup" || Model.CssClass == "store-list-table" ? "finance-compact-card" : null)">
     @if (Model.Rows.Any(row => row.Activation is not null))
     {
         <div hidden data-user-activation-token>@Html.AntiForgeryToken()</div>

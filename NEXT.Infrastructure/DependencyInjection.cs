@@ -1,4 +1,4 @@
-using NEXT.Infrastructure.Stores;
+﻿using NEXT.Infrastructure.Stores;
 using NEXT.Infrastructure.Identity.Security.Services;
 using NEXT.Infrastructure.Identity.Security.Email;
 using NEXT.Infrastructure.Identity.Security.Storage;
@@ -42,6 +42,7 @@ public static class DependencyInjection
         services.AddScoped<ICurrentStore>(sp => sp.GetRequiredService<StoreContext>());
         services.AddScoped<StoreCatalog>();
         services.AddScoped<StoreProvisioningService>();
+        services.AddScoped<IUnifiedLoginDirectory, UnifiedLoginDirectory>();
         services.AddScoped<NEXT.Application.Abstractions.Services.IStoreManagement, StoreManagement>();
         services.AddSingleton<StoreScopeFactory>();
         services.AddDbContext<NEXTDbContext>((sp, options) =>
@@ -83,7 +84,9 @@ public static class DependencyInjection
         services.AddScoped<IAdministratorLookup, AdministratorLookup>();
         services.AddScoped<NEXT.Application.Features.RecycleBin.IRecycleBinSection, NEXT.Infrastructure.Features.RecycleBin.UserRecycleBinSection>();
         services.AddScoped<TemporaryAdministratorBootstrapper>();
-        services.AddScoped<IApplicationInitializer>(sp => sp.GetRequiredService<TemporaryAdministratorBootstrapper>());
+        services.AddScoped<SystemAdministratorInitializer>();
+        services.AddScoped<SystemAdministratorGuard>();
+        services.AddScoped<IApplicationInitializer, RootApplicationInitializer>();
         services.AddScoped<IUserCommandService, UserCommandService>();
         services.AddScoped<IUserQueryService, UserQueryService>();
         services.AddScoped<NEXT.Application.Features.ApplicationUsers.Queries.IBranchLookup, BranchLookup>();

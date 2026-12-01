@@ -1,0 +1,8 @@
+@model NEXT.Application.DTOs.Stores.StoreActivationInput
+<form asp-action="Activate" method="post" data-modal-form data-title="@L[Model.Active ? "EnableStore" : "DisableStore"]">
+    <input type="hidden" name="Id" value="@Model.Id"/>
+    <input type="hidden" name="Version" value="@Model.Version"/>
+    <input type="hidden" name="Active" value="@(Model.Active ? "true" : "false")"/>
+    <p>@L[Model.Active ? "StoreEnableHint" : "StoreDisableHint"]</p>
+    <div class="modal-form-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">@L["Cancel"]</button><button type="submit" class="btn btn-primary">@L["Confirm"]</button></div>
+</form>

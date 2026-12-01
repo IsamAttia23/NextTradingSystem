@@ -21,7 +21,7 @@ namespace NEXT.web.Services;
 public sealed class AccountPresenter(IAccountAccess access, ISender sender, UsersPresenter users,
     AccountFlowCookies flow, IHttpContextAccessor context, IModelMetadataProvider metadata,
     IStringLocalizer<UiText> text, IAntiforgery antiforgery, TimeProvider clock,
-    IOptions<AccountSecurityOptions> securityOptions)
+    IOptions<AccountSecurityOptions> securityOptions, IUnifiedLoginDirectory directory, NEXT.Application.Abstractions.Context.ICurrentStore currentStore)
 {
     private string LocalPath(string value) => (HttpContext.Request.PathBase.Value ?? "") + value;
     private string ReturnPath(string? value, IUrlHelper url)
@@ -33,6 +33,8 @@ public sealed class AccountPresenter(IAccountAccess access, ISender sender, User
             if(Uri.TryCreate("https://local.invalid" + path, UriKind.Absolute, out var parsed))
             {
                 var decoded = Uri.UnescapeDataString(parsed.AbsolutePath);
+                if(currentStore.IsDefault && (decoded.Equals(prefix + "/s", StringComparison.OrdinalIgnoreCase) ||
+                    decoded.StartsWith(prefix + "/s/", StringComparison.OrdinalIgnoreCase))) return prefix + "/";
                 if(!decoded.Contains('\\') && !decoded.Contains("/../") && !decoded.Contains("/./") &&
                     (prefix.Length == 0 || decoded == prefix || decoded.StartsWith(prefix + "/", StringComparison.Ordinal))) return path;
             }
@@ -41,6 +43,20 @@ public sealed class AccountPresenter(IAccountAccess access, ISender sender, User
     }
 
     public IActionResult Antiforgery() => new OkObjectResult(new { token = antiforgery.GetAndStoreTokens(HttpContext).RequestToken });
+    public async Task<IActionResult> ResolveLoginAsync(LoginDto input, ModelStateDictionary state, IUrlHelper url, CancellationToken ct)
+    {
+        if (!directory.IsEnabled || !currentStore.IsDefault) return new NotFoundResult();
+        if (!state.IsValid) return new BadRequestObjectResult(new { message = text["LoginFailed"].Value });
+        var targets = await directory.ResolveAsync(input, ct);
+        if (targets.Count == 0) return Failure("LoginFailed", "credentials");
+        return new OkObjectResult(new { choices = targets.Select(t =>
+        {
+            var prefix = t.Slug is null ? "~/" : "~/s/" + t.Slug + "/";
+            return new { key = t.Key, name = t.Slug is null ? text["MainStore"].Value : t.Name,
+                loginUrl = url.Content(prefix + "Account/Login"), tokenUrl = url.Content(prefix + "Account/LoginToken") };
+        }).ToArray() });
+    }
+
     public IActionResult LoginPage(string? returnUrl) => View("Login", new LoginDto { ReturnUrl = returnUrl });
     public IActionResult ForgotPasswordPage() => View("ForgotPassword", new RecoveryEmailInput());
     public IActionResult LockedPage() => View("Locked");

@@ -1,4 +1,4 @@
-using NEXT.Infrastructure.Identity.Entities;
+﻿using NEXT.Infrastructure.Identity.Entities;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -37,11 +37,8 @@ public sealed class TemporaryAdministratorBootstrapper(NEXTDbContext db, UserMan
             }
             return; // Never reset an existing password on startup.
         }
-        if (await roles.RoleExistsAsync("Admin")
-            && (await users.GetUsersInRoleAsync("Admin")).Any(x => x.IsActive))
-        {
-            return;
-        }
+        foreach (var role in NEXT.Application.Security.SystemRoles.Administrators(configuration))
+            if (await roles.RoleExistsAsync(role) && (await users.GetUsersInRoleAsync(role)).Any(x => x.IsActive)) return;
         await using var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(ct) : null;
         var branch = await db.Branches.FirstOrDefaultAsync(x => x.IsActive, ct);
         if (branch is null)

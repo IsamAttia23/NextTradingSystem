@@ -1,4 +1,4 @@
-using Microsoft.Extensions.Configuration;
+﻿using Microsoft.Extensions.Configuration;
 using NEXT.Application.Abstractions.Context;
 using NEXT.Application.Abstractions.Identity;
 using NEXT.Application.Abstractions.Persistence;
@@ -20,7 +20,9 @@ public sealed class FinancialControls(IFinancialControlStore store, IUnitOfWork 
     {
         var actor = await users.FindUserAsync(current.UserId?.ToString() ?? "", ct);
         if (actor is null || !actor.IsActive) throw new ConflictException("InvoiceActorUnavailable");
-        var allowed = config.GetSection(reopen ? "Security:FinancialPeriodReopenRoles" : "Security:AdministratorRoles").GetChildren().Select(c => c.Value).Where(v => !string.IsNullOrWhiteSpace(v)).DefaultIfEmpty("Admin").ToArray();
+        var allowed = reopen
+            ? config.GetSection("Security:FinancialPeriodReopenRoles").GetChildren().Select(c => c.Value).OfType<string>().DefaultIfEmpty("Admin").Append(NEXT.Application.Security.SystemRoles.SystemAdmin).ToArray()
+            : NEXT.Application.Security.SystemRoles.Administrators(config);
         if (!(await users.GetUserRoles(actor, ct)).Any(role => allowed.Contains(role, StringComparer.OrdinalIgnoreCase)))
             throw new ConflictException("FinancialPermissionRequired");
         return actor;

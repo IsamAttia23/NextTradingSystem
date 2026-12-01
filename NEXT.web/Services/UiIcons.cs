@@ -1,4 +1,4 @@
-using NEXT.web.Models;
+﻿using NEXT.web.Models;
 namespace NEXT.web.Services;
 
 public static class UiIcons
@@ -17,13 +17,16 @@ public static class UiIcons
         "StockMovements" or "Transfer" => "transfer",
         "ProductBatches" => "calendar",
         "Roles" => "shield",
-        "Permissions" => "key",
+        "Permissions" or "StoreOwnerSetup" => "key",
+        "DisableStore" => "shield",
+        "EnableStore" => "check",
+        "RetryStoreProvisioning" => "restore",
         "Assignments" or "AssignRole" => "link",
         "Delete" or "Purge" or "RecycleBin" => "trash",
         "Edit" => "edit",
         "Restore" => "restore",
         "Details" => "eye",
-        "Receive" or "Create" or "CreateUser" or "CreateRole" or "CreatePermission" => "plus",
+        "CreateStore" or "Receive" or "Create" or "CreateUser" or "CreateRole" or "CreatePermission" => "plus",
         "AssignPermission" => "link",
         "Dashboard" => "home",
         "FinancialAccounts" or "AccountMovements" => "grid",

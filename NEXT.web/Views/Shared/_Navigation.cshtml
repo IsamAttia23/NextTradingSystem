@@ -1,4 +1,4 @@
-@inject NEXT.Application.Abstractions.Context.ICurrentStore CurrentStore
+﻿@inject NEXT.Application.Abstractions.Context.ICurrentStore CurrentStore
 @inject NEXT.Infrastructure.Stores.StoreServerSettings StoreServer
 @{
     var current = ViewContext.RouteData.Values["controller"]?.ToString();
@@ -16,7 +16,7 @@
     }
 }
 <nav class="grouped-navigation" aria-label="@L["Navigation"]">
-    @foreach (var group in NEXT.web.Services.NavigationCatalog.Groups.Where(g => g.Title != "PlatformGroup" || (CurrentStore.IsDefault && StoreServer.Enabled)))
+    @foreach (var group in NEXT.web.Services.NavigationCatalog.Groups.Where(g => g.Title != "PlatformGroup" || (CurrentStore.IsDefault && StoreServer.Enabled && User.IsInRole(NEXT.Application.Security.SystemRoles.SystemAdmin))))
     {
         <section class="nav-group" aria-label="@L[group.Title]">
             <h2 class="nav-group-title">@L[group.Title]</h2>

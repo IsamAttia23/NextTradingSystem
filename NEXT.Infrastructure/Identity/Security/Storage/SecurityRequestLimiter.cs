@@ -32,4 +32,20 @@ public sealed class SecurityRequestLimiter(NEXTDbContext db, SecurityTransaction
         await db.SaveChangesAsync(ct);
         return true;
     }, ct);
+    public async Task ResetAsync(string subject, CancellationToken ct)
+    {
+        await transactions.RunAsync("rate:" + SecuritySecrets.Hash(subject), async () =>
+        {
+            var row = await db.SecurityRequestWindows.FindAsync([secrets.Fingerprint(subject)], ct);
+            if (row is not null)
+            {
+                await db.Entry(row).ReloadAsync(ct);
+                row.Count = 0;
+                row.StartsAt = clock.GetUtcNow();
+                row.LastRequestAt = row.StartsAt;
+                await db.SaveChangesAsync(ct);
+            }
+            return true;
+        }, ct);
+    }
 }

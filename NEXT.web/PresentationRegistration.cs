@@ -1,4 +1,4 @@
-using NEXT.web.Models;
+﻿using NEXT.web.Models;
 using NEXT.Application.DTOs.Products;
 using NEXT.Application.DTOs.Customers;
 using NEXT.Application.DTOs.CustomerContacts;
@@ -22,6 +22,7 @@ public static class PresentationRegistration
         services.AddScoped<Filters.AccountSecurityResultFilter>();
         services.AddScoped<Services.AccountPresenter>();
         services.AddScoped<Services.StatusPresenter>();
+        services.AddScoped<Services.StoresPresenter>();
         services.AddScoped<Services.AccountFlowCookies>();
         services.AddScoped(typeof(Services.EntityPresenter<,>));
         services.AddScoped<Services.EntityPresenter<ProductDto, ProductInputDto>, Services.ProductPresenter>();
@@ -64,12 +65,12 @@ public static class PresentationRegistration
             new QueryStringRequestCultureProvider(),
             new AcceptLanguageHeaderRequestCultureProvider()
         ]);
-        var roles = configuration.GetSection("Security:AdministratorRoles").Get<string[]>() ?? ["Admin"];
+        var roles = NEXT.Application.Security.SystemRoles.Administrators(configuration);
         services.AddSingleton<Microsoft.AspNetCore.Antiforgery.IAntiforgeryAdditionalDataProvider, Services.StoreAntiforgeryData>();
         services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, Services.RootStoreAuthorization>();
         services.ConfigureAll<CookieAuthenticationOptions>(options => options.CookieManager = new NEXT.Infrastructure.Stores.StoreCookieManager());
         services.AddAuthorizationBuilder().AddPolicy("ManageStores", policy =>
-            policy.RequireAuthenticatedUser().RequireRole(roles).AddRequirements(new Services.RootStoreRequirement()))
+            policy.RequireAuthenticatedUser().RequireRole(NEXT.Application.Security.SystemRoles.SystemAdmin).AddRequirements(new Services.RootStoreRequirement()))
             .AddPolicy("ManageSecurity", policy =>
             policy.RequireAuthenticatedUser().RequireRole(roles));
         services.Configure<CookieAuthenticationOptions>(IdentityConstants.ApplicationScheme, options =>

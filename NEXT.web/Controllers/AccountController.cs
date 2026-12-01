@@ -17,6 +17,12 @@ public sealed class AccountController(AccountPresenter presenter, StatusPresente
     [AllowAnonymous, HttpPost]
     public Task<IActionResult> Login(LoginDto input, CancellationToken ct) => presenter.LoginAsync(input, ModelState, Url, ct);
 
+    [AllowAnonymous, HttpPost]
+    public Task<IActionResult> ResolveLogin(LoginDto input, CancellationToken ct) => presenter.ResolveLoginAsync(input, ModelState, Url, ct);
+
+    [AllowAnonymous, HttpGet]
+    public IActionResult LoginToken() => presenter.Antiforgery();
+
     [AllowAnonymous, HttpGet]
     public Task<IActionResult> Verify(string? returnUrl, bool rememberMe) => presenter.VerificationPageAsync(returnUrl, rememberMe);
 

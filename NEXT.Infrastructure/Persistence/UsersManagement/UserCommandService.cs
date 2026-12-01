@@ -1,11 +1,11 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using NEXT.Application.Abstractions.Identity;
 using NEXT.Domain.Entities;
 using NEXT.Infrastructure.Identity.Entities;
 
 namespace NEXT.Infrastructure.Persistence.UsersManagement;
 
-public sealed class UserCommandService(UserManager<ApplicationUser> users, IUserManagementService management) : IUserCommandService
+public sealed class UserCommandService(UserManager<ApplicationUser> users, IUserManagementService management, NEXT.Infrastructure.Identity.SystemAdministratorGuard systemGuard) : IUserCommandService
 {
     public Task<UserOperationResult> CreateUserAsync(UserAccount user, string password, CancellationToken ct = default) =>
         management.CreateWithActivationOtpAsync(user, ct);
@@ -38,13 +38,20 @@ public sealed class UserCommandService(UserManager<ApplicationUser> users, IUser
     public Task<UserOperationResult> SetPhoneNumberAsync(UserAccount user, string phoneNumber, CancellationToken ct = default) =>
         ExecuteAsync(user.Id, account => users.SetPhoneNumberAsync(account, phoneNumber), ct);
     public Task<UserOperationResult> AddUserToRole(UserAccount user, string role, CancellationToken ct = default) =>
-        ExecuteAsync(user.Id, account => users.AddToRoleAsync(account, role), ct);
+        AssignRolesAsync(user.Id, [role], ct);
     public Task<UserOperationResult> AddUserToRoles(UserAccount user, IReadOnlyList<string> roles, CancellationToken ct = default) =>
-        ExecuteAsync(user.Id, account => users.AddToRolesAsync(account, roles), ct);
+        AssignRolesAsync(user.Id, roles, ct);
+
+    private async Task<UserOperationResult> AssignRolesAsync(Guid id, IReadOnlyList<string> roles, CancellationToken ct)
+    {
+        if (roles.Any(NEXT.Application.Security.SystemRoles.IsSystemAdmin)) await systemGuard.RequireAsync(ct);
+        return await ExecuteAsync(id, account => users.AddToRolesAsync(account, roles), ct);
+    }
 
     private async Task<UserOperationResult> ExecuteAsync(Guid id, Func<ApplicationUser, Task<IdentityResult>> action, CancellationToken ct)
     {
         var account = await IdentityCall.RequireAccountAsync(users, id, ct);
+        await systemGuard.ProtectAsync(account, ct);
         var result = await IdentityCall.CompleteAsync(() => action(account), ct);
         return result.Succeeded ? UserOperationResult.Success : UserOperationResult.Failure(
             result.Errors.Select(x => new UserOperationError(x.Code, x.Description)));

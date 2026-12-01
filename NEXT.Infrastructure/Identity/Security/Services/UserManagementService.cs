@@ -1,4 +1,4 @@
-using NEXT.Infrastructure.Identity.Entities;
+﻿using NEXT.Infrastructure.Identity.Entities;
 using NEXT.Infrastructure.Identity.Security.Storage;
 using NEXT.Infrastructure.Identity.Security.Options;
 using Microsoft.AspNetCore.Identity;
@@ -20,7 +20,7 @@ public sealed class UserManagementService(NEXTDbContext db, UserManager<Applicat
     SecurityGrantService grants, SecurityRequestLimiter limiter, TimeProvider clock,
     IOptions<AccountSecurityOptions> options, ICurrentUserService currentUser,
     IRequestMetadataService metadata, IConfiguration configuration,
-    IStringLocalizer<SecurityMessages> text, IAdministratorLookup administrators) : IUserManagementService
+    IStringLocalizer<SecurityMessages> text, IAdministratorLookup administrators, NEXT.Infrastructure.Identity.SystemAdministratorGuard systemGuard) : IUserManagementService
 {
     public async Task<UserOperationResult> CreateWithActivationOtpAsync(UserAccount account, CancellationToken ct = default)
     {
@@ -102,6 +102,7 @@ public sealed class UserManagementService(NEXTDbContext db, UserManager<Applicat
         return await ChangeAccessAsync(userId, async () =>
         {
             var user = await RequireUserAsync(userId, ct);
+            await systemGuard.ProtectAsync(user, ct);
             var isLocked = user.RequiresAdministratorUnlock || user.LockoutEnd > clock.GetUtcNow();
             if (user.IsActive != expectedIsActive || (expectedIsLocked.HasValue && isLocked != expectedIsLocked.Value))
             {
@@ -133,6 +134,7 @@ public sealed class UserManagementService(NEXTDbContext db, UserManager<Applicat
         return await transactions.RunAsync("user:" + userId, async () =>
         {
             var user = await RequireUserAsync(userId, ct);
+            await systemGuard.ProtectAsync(user, ct);
             ClearAccountLock(user);
             return ConvertResult(await users.UpdateAsync(user));
         }, ct);
@@ -151,7 +153,10 @@ public sealed class UserManagementService(NEXTDbContext db, UserManager<Applicat
         {
             await RequireAdministratorAsync(ct);
             var user = await RequireUserAsync(userId, ct);
+            await systemGuard.ProtectAsync(user, ct);
             var currentRoles = await users.GetRolesAsync(user);
+            if (roles.Concat(currentRoles).Any(NEXT.Application.Security.SystemRoles.IsSystemAdmin))
+                await systemGuard.RequireAsync(ct);
             var comparer = StringComparer.OrdinalIgnoreCase;
             if (!currentRoles.ToHashSet(comparer).SetEquals(expectedRoles))
             {
@@ -189,6 +194,7 @@ public sealed class UserManagementService(NEXTDbContext db, UserManager<Applicat
         return await transactions.RunAsync("user:" + userId, async () =>
         {
             var user = await RequireUserAsync(userId, ct);
+            await systemGuard.ProtectAsync(user, ct);
             if (!user.MustChangePassword || !Eligible(user))
                 return Failure("ActivationNotAvailable", "The account is not eligible for activation.");
             PrepareActivation(user);
@@ -277,7 +283,7 @@ public sealed class UserManagementService(NEXTDbContext db, UserManager<Applicat
         if (currentUser.UserId is not { } id) throw new UnprocessableEntityException("Administrator access is required.");
         var user = await RequireUserAsync(id, ct);
         if (!Eligible(user) || user.MustChangePassword) throw new UnprocessableEntityException("Administrator access is required.");
-        var roles = configuration.GetSection("Security:AdministratorRoles").Get<string[]>() ?? ["Admin"];
+        var roles = NEXT.Application.Security.SystemRoles.Administrators(configuration);
         foreach (var role in roles) if (await users.IsInRoleAsync(user, role)) return;
         throw new UnprocessableEntityException("Administrator access is required.");
     }

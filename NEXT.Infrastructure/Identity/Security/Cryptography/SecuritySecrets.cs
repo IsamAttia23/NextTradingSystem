@@ -20,6 +20,9 @@ public sealed class SecuritySecrets(IOptions<AccountSecurityOptions> options)
     public static string NewToken() => Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
     public static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
 
+    public string OtpFingerprint(Guid challenge, Guid user, int purpose, string stamp, string email, string code) =>
+        Fingerprint($"{challenge:N}:{user:N}:{purpose}:{stamp}:{email}:{code}");
+
     public string Fingerprint(string value) => Convert.ToHexString(
         HMACSHA256.HashData(DeriveKey("otp"), Encoding.UTF8.GetBytes(value)));
 

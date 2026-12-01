@@ -124,6 +124,6 @@ public sealed class EmailOtpService(NEXTDbContext db, UserManager<ApplicationUse
         }, ct);
     }
 
-    private string Fingerprint(OtpChallenge row, string code) => secrets.Fingerprint(
-        $"{row.Id:N}:{row.UserId:N}:{row.Purpose}:{row.CredentialStamp}:{row.Email}:{code}");
+    private string Fingerprint(OtpChallenge row, string code) => secrets.OtpFingerprint(
+        row.Id, row.UserId, row.Purpose, row.CredentialStamp, row.Email, code);
 }

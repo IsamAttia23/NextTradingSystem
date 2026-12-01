@@ -1,0 +1,15 @@
+@model StoreDetailsView
+@{ var s=Model.Store; }
+<section data-modal-view data-title="@L["StoreDetails"]" class="store-account-details">
+    <h2>@s.Name</h2>
+    <dl>
+        <dt>@L["StoreOwner"]</dt><dd>@s.OwnerName</dd>
+        <dt>@L["UserName"]</dt><dd class="store-owner-name"><bdi>@s.OwnerUserName</bdi></dd>
+        <dt>@L["Email"]</dt><dd><bdi>@s.OwnerEmail</bdi></dd>
+        <dt>@L["Status"]</dt><dd>@L["StoreState"+s.State]</dd>
+        <dt>@L["StoreOwnerAccount"]</dt><dd class="store-owner-status">@L[Model.Owner.Exists && Model.Owner.CanSignIn && Model.Owner.IsStoreAdmin ? "StoreOwnerReady" : "StoreOwnerNeedsSetup"]</dd>
+    </dl>
+    <p>@L["StoreOwnerLoginHint"]</p>
+    @if(s.State == NEXT.Application.DTOs.Stores.StoreState.Active)
+    {<a class="btn btn-primary store-entry-link" href="@Url.Content("~/Account/Login")" target="_blank" rel="noopener">@L["UnifiedLogin"]</a><p><bdi>@Url.Action("Login", "Account", null, Context.Request.Scheme)</bdi></p>}
+</section>

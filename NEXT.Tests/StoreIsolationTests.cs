@@ -72,9 +72,30 @@ public sealed class StoreIsolationTests
                 await db.SaveChangesAsync();
                 using var merchant = WorkspaceUiTests.Client(app);
                 var prefix = "/s/" + slugs[index];
-                var login = await merchant.GetStringAsync(prefix + "/Account/Login");
-                Assert.Contains(registered.Name, login);
-                using var signedIn = await WorkspaceUiTests.Post(merchant, prefix + "/Account/Login", WorkspaceUiTests.Token(login),
+                var commonLogin = await merchant.GetStringAsync("/Account/Login");
+                if (index == 0)
+                {
+                    using var invalid = await WorkspaceUiTests.Post(merchant, "/Account/ResolveLogin", WorkspaceUiTests.Token(commonLogin),
+                        ("UserName", "merchant"), ("Password", "Wrong-Password!2026"));
+                    Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+                    var hidden = await invalid.Content.ReadAsStringAsync();
+                    Assert.DoesNotContain("Alpha store", hidden);
+                    Assert.DoesNotContain("Beta store", hidden);
+                    Assert.DoesNotContain(slugs[0], hidden);
+                }
+                using var resolved = await WorkspaceUiTests.Post(merchant, "/Account/ResolveLogin", WorkspaceUiTests.Token(commonLogin),
+                    ("UserName", "merchant"), ("Password", passwords[index]));
+                Assert.True(resolved.IsSuccessStatusCode, await resolved.Content.ReadAsStringAsync());
+                Assert.False(resolved.Headers.TryGetValues("Set-Cookie", out var discoveryCookies) && discoveryCookies.Any(c => c.Contains("Identity.Application")));
+                var result = JsonDocument.Parse(await resolved.Content.ReadAsStringAsync()).RootElement;
+                var choices = result.GetProperty("choices").EnumerateArray().ToArray();
+                Assert.Single(choices);
+                Assert.Equal(prefix + "/Account/Login", choices[0].GetProperty("loginUrl").GetString());
+                using (var forgedScope = await WorkspaceUiTests.Post(merchant, prefix + "/Account/Login", WorkspaceUiTests.Token(commonLogin),
+                    ("UserName", "merchant"), ("Password", passwords[index])))
+                    Assert.Equal(HttpStatusCode.BadRequest, forgedScope.StatusCode);
+                var tokenResult = JsonDocument.Parse(await merchant.GetStringAsync(choices[0].GetProperty("tokenUrl").GetString()!)).RootElement;
+                using var signedIn = await WorkspaceUiTests.Post(merchant, prefix + "/Account/Login", tokenResult.GetProperty("token").GetString()!,
                     ("UserName", "merchant"), ("Password", passwords[index]), ("ReturnUrl", prefix + "/Customers"));
                 Assert.Equal(HttpStatusCode.Redirect, signedIn.StatusCode);
                 Assert.Contains(prefix + "/Customers", signedIn.Headers.Location!.ToString());
@@ -146,9 +167,17 @@ public sealed class StoreIsolationTests
             Assert.DoesNotContain(passwords[1], platform);
             using (var disabled = await WorkspaceUiTests.Post(root, "/Stores/Activate", WorkspaceUiTests.Token(platform),
                 ("Id", registrations[0].Id.ToString()), ("Version", registrations[0].Version.ToString()), ("Active", "false")))
-                Assert.Equal(HttpStatusCode.Redirect, disabled.StatusCode);
+                Assert.Equal(HttpStatusCode.OK, disabled.StatusCode);
             using var closed = await root.GetAsync("/s/" + slugs[0] + "/Customers");
             Assert.Equal(HttpStatusCode.NotFound, closed.StatusCode);
+            using (var anonymous = WorkspaceUiTests.Client(app))
+            {
+                var common = await anonymous.GetStringAsync("/Account/Login");
+                using var disabledLookup = await WorkspaceUiTests.Post(anonymous, "/Account/ResolveLogin", WorkspaceUiTests.Token(common),
+                    ("UserName", "merchant"), ("Password", passwords[0]));
+                Assert.Equal(HttpStatusCode.BadRequest, disabledLookup.StatusCode);
+                Assert.DoesNotContain("Alpha store", await disabledLookup.Content.ReadAsStringAsync());
+            }
             await using (var scope = app.Services.CreateAsyncScope())
             {
                 var catalog = scope.ServiceProvider.GetRequiredService<StoreCatalog>();
@@ -157,7 +186,7 @@ public sealed class StoreIsolationTests
                 Assert.Equal(StoreState.Disabled, disabledStore!.State);
                 using var enabled = await WorkspaceUiTests.Post(root, "/Stores/Activate", WorkspaceUiTests.Token(platform),
                     ("Id", disabledStore.Id.ToString()), ("Version", disabledStore.Version.ToString()), ("Active", "true"));
-                Assert.Equal(HttpStatusCode.Redirect, enabled.StatusCode);
+                Assert.Equal(HttpStatusCode.OK, enabled.StatusCode);
                 var active = await catalog.FindAsync(disabledStore.Id, default);
                 await using var merchantScope = app.Services.GetRequiredService<StoreScopeFactory>().Create(active!);
                 var db = merchantScope.ServiceProvider.GetRequiredService<NEXTDbContext>();

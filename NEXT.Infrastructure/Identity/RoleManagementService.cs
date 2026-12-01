@@ -1,4 +1,4 @@
-using NEXT.Infrastructure.Identity.Entities;
+﻿using NEXT.Infrastructure.Identity.Entities;
 using NEXT.Infrastructure.Persistence.UsersManagement;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -10,7 +10,7 @@ using Mapster;
 namespace NEXT.Infrastructure.Identity;
 
 /// <summary>Infrastructure adapter for ASP.NET Core Identity role management.</summary>
-public sealed class RoleManagementService(RoleManager<Role> roleManager, NEXTDbContext context, TypeAdapterConfig mapping) : IRoleManagementService
+public sealed class RoleManagementService(RoleManager<Role> roleManager, NEXTDbContext context, TypeAdapterConfig mapping, SystemAdministratorGuard systemGuard) : IRoleManagementService
 {
     public async Task<AccessRole?> FindByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
         (await FindRoleAsync(id, cancellationToken))?.Adapt<AccessRole>(mapping);
@@ -25,6 +25,7 @@ public sealed class RoleManagementService(RoleManager<Role> roleManager, NEXTDbC
 
     public async Task<IdentityOperationResult> CreateAsync(AccessRole role, CancellationToken ct = default)
     {
+        if (NEXT.Application.Security.SystemRoles.IsSystemAdmin(role.Name)) await systemGuard.RequireAsync(ct);
         var stored = new Role { Id = role.Id, Name = role.Name, Description = role.Description, IsSystem = role.IsSystem };
         var result = await IdentityCall.CompleteAsync(() => roleManager.CreateAsync(stored), ct);
         role.Id = stored.Id;
@@ -35,6 +36,8 @@ public sealed class RoleManagementService(RoleManager<Role> roleManager, NEXTDbC
     public async Task<IdentityOperationResult> UpdateAsync(AccessRole role, CancellationToken ct = default)
     {
         var stored = await RequireRoleAsync(role.Id, ct);
+        if (NEXT.Application.Security.SystemRoles.IsSystemAdmin(stored.Name) || NEXT.Application.Security.SystemRoles.IsSystemAdmin(role.Name))
+            await systemGuard.RequireAsync(ct);
         stored.Name = role.Name;
         stored.Description = role.Description;
         var result = await IdentityCall.CompleteAsync(() => roleManager.UpdateAsync(stored), ct);

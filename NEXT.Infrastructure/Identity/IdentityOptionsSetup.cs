@@ -1,4 +1,4 @@
-using NEXT.Infrastructure.Identity.Entities;
+﻿using NEXT.Infrastructure.Identity.Entities;
 using System.Globalization;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -33,6 +33,8 @@ public static class IdentityOptionsSetup
         return services.AddIdentityCore<ApplicationUser>(options =>
         {
             options.User.RequireUniqueEmail = true;
+            // A Unicode validator below accepts Arabic letters while excluding whitespace and control characters.
+            options.User.AllowedUserNameCharacters = string.Empty;
             options.Password.RequiredLength = 10;
             options.Password.RequireDigit = true;
             options.Password.RequireLowercase = true;
@@ -44,6 +46,7 @@ public static class IdentityOptionsSetup
             options.SignIn.RequireConfirmedEmail = false;
         })
         .AddRoles<Role>()
+        .AddUserValidator<UnicodeUserNameValidator>()
         .AddErrorDescriber<LocalizedIdentityErrorDescriber>()
         .AddEntityFrameworkStores<Persistence.NEXTDbContext>()
         .AddSignInManager()

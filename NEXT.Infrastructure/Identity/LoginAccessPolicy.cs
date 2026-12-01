@@ -1,4 +1,4 @@
-using NEXT.Infrastructure.Identity.Entities;
+﻿using NEXT.Infrastructure.Identity.Entities;
 using System.Net;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
@@ -42,7 +42,8 @@ public sealed class LoginAccessPolicy(UserManager<ApplicationUser> users, IHostE
         {
             return false;
         }
-        var administrators = await users.GetUsersInRoleAsync("Admin");
-        return !administrators.Any(x => x.Id != user.Id && x.IsActive && x.DeletedAt is null);
+        foreach (var role in NEXT.Application.Security.SystemRoles.Administrators(configuration))
+            if ((await users.GetUsersInRoleAsync(role)).Any(x => x.Id != user.Id && x.IsActive && x.DeletedAt is null)) return false;
+        return true;
     }
 }
